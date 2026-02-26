@@ -114,6 +114,8 @@ export default function App() {
        } : j);
        setJobs(updatedJobs);
        localStorage.setItem('towingJobs', JSON.stringify(updatedJobs));
+       // Reset to next available invoice number for future new jobs (do NOT increment since we reused existing)
+       setInvoiceNumber(companyInfo.nextInvoiceNumber?.toString() || '1001');
        setEditingJobId(null);
        setMessage('Job updated successfully and WhatsApp opened.');
        setCurrentView('jobList');
@@ -203,6 +205,8 @@ export default function App() {
    } : j);
    setJobs(updatedJobs);
    localStorage.setItem('towingJobs', JSON.stringify(updatedJobs));
+   // Reset to next available invoice number for future new jobs (do NOT increment since we reused existing)
+   setInvoiceNumber(companyInfo.nextInvoiceNumber?.toString() || '1001');
    setEditingJobId(null);
    setMessage('Job saved successfully.');
    
@@ -280,8 +284,9 @@ export default function App() {
     setVehicleUse(job.vehicleUse);
     setNotes(job.notes || '');
     setPrice(job.price || '');
-    // Set to next available invoice number for a new invoice
-    setInvoiceNumber(companyInfo.nextInvoiceNumber?.toString() || '1001');
+    // Load the existing invoice number (extract numeric part from "INV-XXXX")
+    const existingInvoiceNum = job.invoiceNumber ? job.invoiceNumber.replace('INV-', '') : (companyInfo.nextInvoiceNumber?.toString() || '1001');
+    setInvoiceNumber(existingInvoiceNum);
     setCurrentView('dispatch');
     setSelectedJobForDetails(null);
   };
