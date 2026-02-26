@@ -236,6 +236,70 @@ export default function App() {
    setCurrentView('jobList');
  };
 
+ const handleSaveWithoutDispatch = () => {
+   // Validate required fields
+   if (!customerName || !contactOnScene || !pickupLocation || !vehicleDetails || !obNumber) {
+     setMessage('Please fill in all required fields.');
+     return;
+   }
+   
+   const nextNum = (parseInt(invoiceNumber) || 1000) + 1;
+   
+   const newJob: Job = {
+     id: Date.now().toString(),
+     date,
+     timeReceived,
+     obNumber,
+     customerName,
+     contactOnScene,
+     pickupLocation,
+     dropoffLocation,
+     vehicleDetails,
+     towClass,
+     vehicleUse,
+     notes,
+     price: price === '' ? undefined : price,
+     invoiceGenerated: true,
+     invoiceNumber: `INV-${invoiceNumber}`,
+   };
+   
+   const updatedJobs = [...jobs, newJob];
+   setJobs(updatedJobs);
+   localStorage.setItem('towingJobs', JSON.stringify(updatedJobs));
+   
+   // Update company info with the next number
+   const updatedCompanyInfo = {
+     ...companyInfo,
+     nextInvoiceNumber: nextNum
+   };
+   setCompanyInfo(updatedCompanyInfo);
+   localStorage.setItem('companyInfo', JSON.stringify(updatedCompanyInfo));
+   
+   setMessage('Job saved successfully without dispatch.');
+   
+   // Clear form after saving
+   setCustomerName('');
+   setContactOnScene('');
+   setPickupLocation('');
+   setDropoffLocation('');
+   setVehicleDetails('');
+   setNotes('');
+   setTowClass('Normal Recovery');
+   setVehicleUse('Normal Sling');
+   setObNumber('');
+   setPrice('');
+   
+   // Reset date and time to current
+   const today = new Date();
+   const yyyy = today.getFullYear();
+   const mm = String(today.getMonth() + 1).padStart(2, '0');
+   const dd = String(today.getDate()).padStart(2, '0');
+   setDate(`${yyyy}-${mm}-${dd}`);
+   const hh = String(today.getHours()).padStart(2, '0');
+   const min = String(today.getMinutes()).padStart(2, '0');
+   setTimeReceived(`${hh}:${min}`);
+ };
+
   const handleGenerateInvoice = (job: Job) => {
     if (job.invoiceGenerated && job.invoiceNumber) {
       setSelectedJobForInvoice(job);
@@ -578,15 +642,26 @@ export default function App() {
                 </motion.button>
               </div>
             ) : (
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                type="submit"
-                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl transition-all duration-200 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed"
-                disabled={loading}
-              >
-                {loading ? 'Dispatching...' : 'Dispatch Job via WhatsApp'}
-              </motion.button>
+              <div className="flex gap-3">
+                <motion.button
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  type="button"
+                  onClick={handleSaveWithoutDispatch}
+                  className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl transition-all duration-200 ease-in-out"
+                >
+                  Save Without Dispatch
+                </motion.button>
+                <motion.button
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  type="submit"
+                  className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl transition-all duration-200 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed"
+                  disabled={loading}
+                >
+                  {loading ? 'Dispatching...' : 'Dispatch & Save'}
+                </motion.button>
+              </div>
             )}
           </form>
         )}
