@@ -622,26 +622,24 @@ function MainApp() {
                   required
                 >
                   <option value="Normal Recovery">Normal Recovery</option>
-                  <option value="Heavy Recovery">Heavy Recovery</option>
-                  <option value="Flatbed">Flatbed</option>
-                  <option value="Wheel Lift">Wheel Lift</option>
+                  <option value="Heavy under 8 ton">Heavy under 8 ton</option>
                 </select>
               </div>
               <div className="relative">
-                <label htmlFor="vehicleUse" className="block text-sm font-medium text-gray-300 mb-1">Vehicle Use</label>
-                <select
-                  id="vehicleUse"
-                  className="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-xl focus:ring-emerald-500 focus:border-emerald-500 text-white"
-                  value={vehicleUse}
-                  onChange={(e) => setVehicleUse(e.target.value)}
-                  required
-                >
-                  <option value="Normal Sling">Normal Sling</option>
-                  <option value="Heavy Duty">Heavy Duty</option>
-                  <option value="Flatbed">Flatbed</option>
-                  <option value="Wheel Lift">Wheel Lift</option>
-                </select>
-              </div>
+               <label htmlFor="vehicleUse" className="block text-sm font-medium text-gray-300 mb-1">Vehicle Use</label>
+               <select
+                 id="vehicleUse"
+                 className="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-xl focus:ring-emerald-500 focus:border-emerald-500 text-white"
+                 value={vehicleUse}
+                 onChange={(e) => setVehicleUse(e.target.value)}
+                 required
+               >
+                 <option value="Normal Sling">Normal Sling</option>
+                 <option value="4x4 Sling">4x4 Sling</option>
+                 <option value="Flatbed">Flatbed</option>
+                 <option value="4x4 + Flatbed">4x4 + Flatbed</option>
+               </select>
+             </div>
             </div>
 
             <div className="mb-6">
