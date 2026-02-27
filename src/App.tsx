@@ -69,6 +69,7 @@ function MainApp() {
   const [selectedJobForInvoice, setSelectedJobForInvoice] = useState<Job | null>(null);
   const [selectedJobForDetails, setSelectedJobForDetails] = useState<Job | null>(null);
   const [editingJobId, setEditingJobId] = useState<string | null>(null);
+  const [showDetailsModal, setShowDetailsModal] = useState(false);
 
   useEffect(() => {
     const storedJobs = localStorage.getItem('towingJobs');
@@ -370,6 +371,11 @@ function MainApp() {
     setInvoiceNumber(existingInvoiceNum);
     setCurrentView('dispatch');
     setSelectedJobForDetails(null);
+  };
+
+  const handleViewDetails = (job: Job) => {
+    setSelectedJobForDetails(job);
+    setShowDetailsModal(true);
   };
 
   const handleDeleteJob = (jobId: string) => {
@@ -699,16 +705,17 @@ function MainApp() {
         )}
 
         {currentView === 'jobList' && (
-          <JobList 
-            jobs={jobs} 
-            onEdit={handleEditJob} 
-            onDelete={handleDeleteJob}
+          <JobList
+            jobs={jobs}
+            onEditJob={handleEditJob}
+            onDeleteJob={handleDeleteJob}
             onGenerateInvoice={handleGenerateInvoice}
+            onViewDetails={handleViewDetails}
           />
         )}
 
         {currentView === 'savedInvoices' && (
-          <SavedInvoices jobs={jobs} />
+          <SavedInvoices />
         )}
 
         {currentView === 'invoice' && selectedJobForInvoice && (
@@ -726,6 +733,106 @@ function MainApp() {
           />
         )}
       </div>
+      
+      {/* Job Details Modal */}
+      {showDetailsModal && selectedJobForDetails && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.2 }}
+            className="bg-gray-800 rounded-2xl shadow-2xl p-6 sm:p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-gray-700"
+          >
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold text-emerald-300">Job Details</h2>
+              <button
+                onClick={() => setShowDetailsModal(false)}
+                className="text-gray-400 hover:text-white text-3xl leading-none"
+              >
+                &times;
+              </button>
+            </div>
+            
+            <div className="space-y-4">
+              <div className="bg-gray-700/50 p-4 rounded-xl">
+                <h3 className="text-lg font-bold text-emerald-300 mb-2">Job OB: {selectedJobForDetails.obNumber}</h3>
+                {selectedJobForDetails.invoiceNumber && (
+                  <p className="text-purple-300 text-xs font-mono">Invoice: {selectedJobForDetails.invoiceNumber}</p>
+                )}
+              </div>
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="bg-gray-700/30 p-4 rounded-xl">
+                  <p className="text-gray-400 text-sm">Customer Name</p>
+                  <p className="text-white font-medium">{selectedJobForDetails.customerName}</p>
+                </div>
+                <div className="bg-gray-700/30 p-4 rounded-xl">
+                  <p className="text-gray-400 text-sm">Contact on Scene</p>
+                  <p className="text-white font-medium">{selectedJobForDetails.contactOnScene}</p>
+                </div>
+                <div className="bg-gray-700/30 p-4 rounded-xl">
+                  <p className="text-gray-400 text-sm">Pickup Location</p>
+                  <p className="text-white font-medium">{selectedJobForDetails.pickupLocation}</p>
+                </div>
+                <div className="bg-gray-700/30 p-4 rounded-xl">
+                  <p className="text-gray-400 text-sm">Dropoff Location</p>
+                  <p className="text-white font-medium">{selectedJobForDetails.dropoffLocation || 'N/A'}</p>
+                </div>
+                <div className="bg-gray-700/30 p-4 rounded-xl">
+                  <p className="text-gray-400 text-sm">Vehicle Details</p>
+                  <p className="text-white font-medium">{selectedJobForDetails.vehicleDetails}</p>
+                </div>
+                <div className="bg-gray-700/30 p-4 rounded-xl">
+                  <p className="text-gray-400 text-sm">Tow Class</p>
+                  <p className="text-white font-medium">{selectedJobForDetails.towClass}</p>
+                </div>
+                <div className="bg-gray-700/30 p-4 rounded-xl">
+                  <p className="text-gray-400 text-sm">Vehicle Use</p>
+                  <p className="text-white font-medium">{selectedJobForDetails.vehicleUse}</p>
+                </div>
+                <div className="bg-gray-700/30 p-4 rounded-xl">
+                  <p className="text-gray-400 text-sm">Date & Time</p>
+                  <p className="text-white font-medium">{selectedJobForDetails.date} at {selectedJobForDetails.timeReceived}</p>
+                </div>
+              </div>
+              
+              {selectedJobForDetails.notes && (
+                <div className="bg-gray-700/30 p-4 rounded-xl">
+                  <p className="text-gray-400 text-sm">Notes</p>
+                  <p className="text-white whitespace-pre-wrap">{selectedJobForDetails.notes}</p>
+                </div>
+              )}
+              
+              {selectedJobForDetails.price && (
+                <div className="bg-gray-700/30 p-4 rounded-xl">
+                  <p className="text-gray-400 text-sm">Price</p>
+                  <p className="text-white font-medium text-xl">R{selectedJobForDetails.price.toFixed(2)}</p>
+                </div>
+              )}
+              
+              <div className="bg-gray-700/30 p-4 rounded-xl">
+                <p className="text-gray-400 text-sm">Invoice Generated</p>
+                <p className="text-white font-medium">
+                  {selectedJobForDetails.invoiceGenerated ?
+                    `Yes (${selectedJobForDetails.invoiceNumber})` :
+                    'No'}
+                </p>
+              </div>
+            </div>
+            
+            <div className="mt-6 flex justify-end">
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => setShowDetailsModal(false)}
+                className="bg-gray-600 hover:bg-gray-700 text-white px-6 py-2 rounded-xl"
+              >
+                Close
+              </motion.button>
+            </div>
+          </motion.div>
+        </div>
+      )}
     </motion.div>
   );
 }
