@@ -8,9 +8,10 @@ interface InvoiceGeneratorProps {
   job: Job;
   companyInfo: CompanyInfo;
   onBack: () => void;
+  onDownload?: () => void;
 }
 
-const InvoiceGenerator: React.FC<InvoiceGeneratorProps> = ({ job, companyInfo, onBack }) => {
+const InvoiceGenerator: React.FC<InvoiceGeneratorProps> = ({ job, companyInfo, onBack, onDownload }) => {
   const invoiceRef = useRef<HTMLDivElement>(null);
   const [isGenerating, setIsGenerating] = React.useState(false);
 
@@ -110,6 +111,10 @@ const InvoiceGenerator: React.FC<InvoiceGeneratorProps> = ({ job, companyInfo, o
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
+      
+      if (onDownload) {
+        onDownload();
+      }
 
     } catch (error) {
       console.error('Error generating PDF:', error);

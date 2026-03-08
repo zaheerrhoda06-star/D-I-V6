@@ -12,6 +12,7 @@ import JobList from './components/JobList';
 import InvoiceGenerator from './components/InvoiceGenerator';
 import CompanySettings from './components/CompanySettings';
 import SavedInvoices from './components/SavedInvoices';
+import Reports from './components/Reports';
 
 // Auth screen component for unsigned users
 function AuthScreen() {
@@ -59,13 +60,14 @@ function MainApp() {
   const [price, setPrice] = useState<number | ''>('');
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [savedCustomers, setSavedCustomers] = useState<string[]>([]);
   const [companyInfo, setCompanyInfo] = useState<CompanyInfo>({
     name: 'Your Company Name',
     address: 'Your Company Address',
     phone: 'Your Company Phone',
     email: 'your@company.com',
   });
-  const [currentView, setCurrentView] = useState<'dispatch' | 'jobList' | 'invoice' | 'settings' | 'savedInvoices'>('dispatch');
+  const [currentView, setCurrentView] = useState<'dispatch' | 'jobList' | 'invoice' | 'settings' | 'savedInvoices' | 'reports'>('dispatch');
   const [selectedJobForInvoice, setSelectedJobForInvoice] = useState<Job | null>(null);
   const [selectedJobForDetails, setSelectedJobForDetails] = useState<Job | null>(null);
   const [editingJobId, setEditingJobId] = useState<string | null>(null);
@@ -80,6 +82,11 @@ function MainApp() {
     const storedCompanyInfo = localStorage.getItem('companyInfo');
     if (storedCompanyInfo) {
       setCompanyInfo(JSON.parse(storedCompanyInfo));
+    }
+
+    const storedCustomers = localStorage.getItem('savedCustomers');
+    if (storedCustomers) {
+      setSavedCustomers(JSON.parse(storedCustomers));
     }
 
     const today = new Date();
@@ -173,7 +180,7 @@ function MainApp() {
           invoiceNumber: `INV-${invoiceNumber}`,
         };
 
-        const updatedJobs = [...jobs, newJob];
+        const updatedJobs = [newJob, ...jobs];
         setJobs(updatedJobs);
         localStorage.setItem('towingJobs', JSON.stringify(updatedJobs));
 
@@ -183,6 +190,12 @@ function MainApp() {
         };
         setCompanyInfo(updatedCompanyInfo);
         localStorage.setItem('companyInfo', JSON.stringify(updatedCompanyInfo));
+
+        if (!savedCustomers.includes(customerName)) {
+          const updatedCustomers = [customerName, ...savedCustomers];
+          setSavedCustomers(updatedCustomers);
+          localStorage.setItem('savedCustomers', JSON.stringify(updatedCustomers));
+        }
       }
 
       setCustomerName('');
@@ -237,6 +250,12 @@ function MainApp() {
     setInvoiceNumber(companyInfo.nextInvoiceNumber?.toString() || '1001');
     setEditingJobId(null);
     setMessage('Job saved successfully.');
+
+    if (!savedCustomers.includes(customerName)) {
+      const updatedCustomers = [customerName, ...savedCustomers];
+      setSavedCustomers(updatedCustomers);
+      localStorage.setItem('savedCustomers', JSON.stringify(updatedCustomers));
+    }
     
     setCustomerName('');
     setContactOnScene('');
@@ -287,7 +306,7 @@ function MainApp() {
       invoiceNumber: `INV-${invoiceNumber}`,
     };
     
-    const updatedJobs = [...jobs, newJob];
+    const updatedJobs = [newJob, ...jobs];
     setJobs(updatedJobs);
     localStorage.setItem('towingJobs', JSON.stringify(updatedJobs));
     
@@ -298,6 +317,12 @@ function MainApp() {
     setCompanyInfo(updatedCompanyInfo);
     localStorage.setItem('companyInfo', JSON.stringify(updatedCompanyInfo));
     
+    if (!savedCustomers.includes(customerName)) {
+      const updatedCustomers = [customerName, ...savedCustomers];
+      setSavedCustomers(updatedCustomers);
+      localStorage.setItem('savedCustomers', JSON.stringify(updatedCustomers));
+    }
+
     setMessage('Job saved successfully without dispatch.');
     
     setCustomerName('');
@@ -331,8 +356,8 @@ function MainApp() {
     const nextNum = companyInfo.nextInvoiceNumber || 1001;
     const invoiceNumber = `INV-${nextNum}`;
     
-    const updatedJobs = jobs.map(j => 
-      j.id === job.id ? { ...j, invoiceGenerated: true, invoiceNumber } : j
+    const updatedJobs = jobs.map(j =>
+      j.id === job.id ? { ...j, invoiceGenerated: true, invoiceNumber, invoiceStatus: 'ready' } : j
     );
     setJobs(updatedJobs);
     localStorage.setItem('towingJobs', JSON.stringify(updatedJobs));
@@ -344,8 +369,20 @@ function MainApp() {
     setCompanyInfo(updatedCompanyInfo);
     localStorage.setItem('companyInfo', JSON.stringify(updatedCompanyInfo));
 
-    setSelectedJobForInvoice({ ...job, invoiceGenerated: true, invoiceNumber });
+    setSelectedJobForInvoice({ ...job, invoiceGenerated: true, invoiceNumber, invoiceStatus: 'ready' });
     setCurrentView('invoice');
+  };
+
+  const handleInvoiceDownloaded = () => {
+    if (selectedJobForInvoice) {
+      const updatedJobs = jobs.map(j =>
+        j.id === selectedJobForInvoice.id ? { ...j, invoiceStatus: 'downloaded' } : j
+      );
+      setJobs(updatedJobs);
+      localStorage.setItem('towingJobs', JSON.stringify(updatedJobs));
+      
+      setSelectedJobForInvoice({ ...selectedJobForInvoice, invoiceStatus: 'downloaded' });
+    }
   };
 
   const handleSaveCompanyInfo = (info: CompanyInfo) => {
@@ -426,6 +463,14 @@ function MainApp() {
             className={`py-2 px-4 rounded-xl font-semibold transition-colors text-sm ${currentView === 'savedInvoices' ? 'bg-emerald-600 text-white' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'}`}
           >
             Saved Invoices
+          </motion.button>
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => setCurrentView('reports')}
+            className={`py-2 px-4 rounded-xl font-semibold transition-colors text-sm ${currentView === 'reports' ? 'bg-emerald-600 text-white' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'}`}
+          >
+            Reports
           </motion.button>
           <motion.button
             whileHover={{ scale: 1.05 }}
@@ -539,12 +584,18 @@ function MainApp() {
                 <input
                   type="text"
                   id="customerName"
+                  list="customerNames"
                   className="w-full pl-10 pr-4 py-3 bg-gray-700 border border-gray-600 rounded-xl focus:ring-emerald-500 focus:border-emerald-500 text-white placeholder-gray-400"
                   placeholder="Customer Name"
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   required
                 />
+                <datalist id="customerNames">
+                  {savedCustomers.map((customer, index) => (
+                    <option key={index} value={customer} />
+                  ))}
+                </datalist>
               </div>
             </div>
 
@@ -716,11 +767,16 @@ function MainApp() {
           <SavedInvoices />
         )}
 
+        {currentView === 'reports' && (
+          <Reports jobs={jobs} />
+        )}
+
         {currentView === 'invoice' && selectedJobForInvoice && (
-          <InvoiceGenerator 
-            job={selectedJobForInvoice} 
+          <InvoiceGenerator
+            job={selectedJobForInvoice}
             companyInfo={companyInfo}
             onBack={() => setCurrentView('jobList')}
+            onDownload={handleInvoiceDownloaded}
           />
         )}
 

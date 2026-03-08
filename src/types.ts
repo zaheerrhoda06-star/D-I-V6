@@ -12,8 +12,9 @@ export interface Job {
   vehicleUse: string;
   notes?: string;
   invoiceGenerated?: boolean;
-  price?: number;
   invoiceNumber?: string;
+  invoiceStatus?: 'draft' | 'sent' | 'downloaded';
+  price?: number;
 }
 
 export interface CompanyInfo {
