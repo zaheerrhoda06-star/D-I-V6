@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Job } from '../types';
 import { motion } from 'motion/react';
-import { Trash2, ChevronDown, ChevronRight, FileText, CheckCircle } from 'lucide-react';
+import { Trash2, ChevronDown, ChevronRight, FileText, CheckCircle, RefreshCw } from 'lucide-react';
 
 interface JobListProps {
   jobs: Job[];
@@ -9,6 +9,7 @@ interface JobListProps {
   onViewDetails: (job: Job) => void;
   onEditJob: (job: Job) => void;
   onDeleteJob: (jobId: string) => void;
+  onRefresh?: () => void;
 }
 
 interface MonthGroup {
@@ -16,7 +17,7 @@ interface MonthGroup {
   jobs: Job[];
 }
 
-const JobList: React.FC<JobListProps> = ({ jobs, onGenerateInvoice, onViewDetails, onEditJob, onDeleteJob }) => {
+const JobList: React.FC<JobListProps> = ({ jobs, onGenerateInvoice, onViewDetails, onEditJob, onDeleteJob, onRefresh }) => {
   const [expandedMonths, setExpandedMonths] = useState<Set<string>>(new Set());
 
   const toggleMonth = (monthKey: string) => {
@@ -101,6 +102,20 @@ const JobList: React.FC<JobListProps> = ({ jobs, onGenerateInvoice, onViewDetail
       transition={{ duration: 0.5 }}
       className="space-y-4"
     >
+      <div className="flex justify-between items-center mb-6">
+        <h2 className="text-2xl font-bold text-emerald-300">Jobs</h2>
+        {onRefresh && (
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={onRefresh}
+            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm py-2 px-4 rounded-lg transition-colors"
+          >
+            <RefreshCw size={16} />
+            Refresh
+          </motion.button>
+        )}
+      </div>
       {groupedJobs.map((group, groupIndex) => {
         const monthKey = Object.keys(groupJobsByMonth(jobs))[groupIndex];
         const isExpanded = isMonthExpanded(monthKey);
