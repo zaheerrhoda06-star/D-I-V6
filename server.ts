@@ -3,6 +3,7 @@ import { createServer as createViteServer } from "vite";
 import path from "path";
 import { fileURLToPath } from "url";
 import { query } from "./lib/db";
+import { requireAuth } from "@clerk/express";
 
 // Convert ES module URL to file path for __dirname equivalent
 const __filename = fileURLToPath(import.meta.url);
@@ -21,15 +22,20 @@ async function startServer() {
 
   // ==================== JOBS API ROUTES ====================
 
-  // GET all jobs
-  app.get("/api/jobs", async (req, res) => {
+  // GET all jobs (for authenticated user)
+  app.get("/api/jobs", requireAuth, async (req, res) => {
     try {
+      const userId = (req as any).auth?.userId;
+      if (!userId) {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+
       const { date, obNumber, customerName } = req.query;
-      let sql = 'SELECT * FROM jobs ORDER BY date DESC, "timeReceived" DESC';
-      let params: any[] = [];
+      let sql = 'SELECT * FROM jobs WHERE user_id = $1 ORDER BY date DESC, "timeReceived" DESC';
+      let params: any[] = [userId];
 
       if (date || obNumber || customerName) {
-        const conditions: string[] = [];
+        const conditions: string[] = ['user_id = $1'];
         if (date) {
           conditions.push('date = $' + (params.length + 1));
           params.push(date);
@@ -53,11 +59,16 @@ async function startServer() {
     }
   });
 
-  // GET single job by ID
-  app.get("/api/jobs/:id", async (req, res) => {
+  // GET single job by ID (with user ownership check)
+  app.get("/api/jobs/:id", requireAuth, async (req, res) => {
     try {
+      const userId = (req as any).auth?.userId;
+      if (!userId) {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+
       const { id } = req.params;
-      const result = await query('SELECT * FROM jobs WHERE id = $1', [id]);
+      const result = await query('SELECT * FROM jobs WHERE id = $1 AND user_id = $2', [id, userId]);
 
       if (result.rows.length === 0) {
         return res.status(404).json({ error: 'Job not found' });
@@ -70,9 +81,14 @@ async function startServer() {
     }
   });
 
-  // CREATE new job
-  app.post("/api/jobs", async (req, res) => {
+  // CREATE new job (with user_id)
+  app.post("/api/jobs", requireAuth, async (req, res) => {
     try {
+      const userId = (req as any).auth?.userId;
+      if (!userId) {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+
       const {
         date,
         timeReceived,
@@ -88,13 +104,13 @@ async function startServer() {
       } = req.body;
 
       const result = await query(
-        `INSERT INTO jobs 
-         (date, "timeReceived", "obNumber", "customerName", "contactOnScene", 
-          "pickupLocation", "dropoffLocation", "vehicleDetails", "towClass", 
-          "vehicleUse", notes) 
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) 
+        `INSERT INTO jobs
+         (user_id, date, "timeReceived", "obNumber", "customerName", "contactOnScene",
+          "pickupLocation", "dropoffLocation", "vehicleDetails", "towClass",
+          "vehicleUse", notes)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
          RETURNING *`,
-        [date, timeReceived, obNumber, customerName, contactOnScene,
+        [userId, date, timeReceived, obNumber, customerName, contactOnScene,
          pickupLocation, dropoffLocation, vehicleDetails, towClass,
          vehicleUse, notes]
       );
@@ -106,9 +122,14 @@ async function startServer() {
     }
   });
 
-  // UPDATE job (partial update supported)
-  app.put("/api/jobs/:id", async (req, res) => {
+  // UPDATE job (partial update supported) with user ownership check
+  app.put("/api/jobs/:id", requireAuth, async (req, res) => {
     try {
+      const userId = (req as any).auth?.userId;
+      if (!userId) {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+
       const { id } = req.params;
       const {
         date,
@@ -126,6 +147,12 @@ async function startServer() {
         price,
         invoiceNumber,
       } = req.body;
+
+      // First verify ownership
+      const ownershipCheck = await query('SELECT id FROM jobs WHERE id = $1 AND user_id = $2', [id, userId]);
+      if (ownershipCheck.rows.length === 0) {
+        return res.status(404).json({ error: 'Job not found or access denied' });
+      }
 
       // Build dynamic update query
       const updates: string[] = [];
@@ -197,7 +224,8 @@ async function startServer() {
       updates.push(`updated_at = CURRENT_TIMESTAMP`);
       params.push(id);
 
-      const sql = `UPDATE jobs SET ${updates.join(', ')} WHERE id = $${paramCount} RETURNING *`;
+      const sql = `UPDATE jobs SET ${updates.join(', ')} WHERE id = $${paramCount} AND user_id = $${paramCount + 1} RETURNING *`;
+      params.push(userId);
       const result = await query(sql, params);
 
       if (result.rows.length === 0) {
@@ -211,11 +239,16 @@ async function startServer() {
     }
   });
 
-  // DELETE job
-  app.delete("/api/jobs/:id", async (req, res) => {
+  // DELETE job (with user ownership check)
+  app.delete("/api/jobs/:id", requireAuth, async (req, res) => {
     try {
+      const userId = (req as any).auth?.userId;
+      if (!userId) {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+
       const { id } = req.params;
-      const result = await query('DELETE FROM jobs WHERE id = $1 RETURNING *', [id]);
+      const result = await query('DELETE FROM jobs WHERE id = $1 AND user_id = $2 RETURNING *', [id, userId]);
 
       if (result.rows.length === 0) {
         return res.status(404).json({ error: 'Job not found' });

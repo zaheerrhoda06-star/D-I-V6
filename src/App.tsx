@@ -6,8 +6,8 @@
 import { useState, useEffect, FormEvent } from 'react';
 import { Job, CompanyInfo } from './types';
 import { motion } from 'motion/react';
-import { Calendar, Clock, Hash, User, Phone, MapPin, Car } from 'lucide-react';
-import { SignedIn, SignedOut, SignInButton, SignUpButton, UserButton } from '@clerk/clerk-react';
+import { Calendar, Clock, Hash, User, Phone, MapPin, Car, RefreshCw } from 'lucide-react';
+import { SignedIn, SignedOut, SignInButton, SignUpButton, UserButton, useAuth } from '@clerk/clerk-react';
 import JobList from './components/JobList';
 import InvoiceGenerator from './components/InvoiceGenerator';
 import CompanySettings from './components/CompanySettings';
@@ -46,6 +46,7 @@ function AuthScreen() {
 
 // Main app component for signed-in users
 function MainApp() {
+  const { userId, isSignedIn } = useAuth();
   const [date, setDate] = useState('');
   const [timeReceived, setTimeReceived] = useState('');
   const [obNumber, setObNumber] = useState('');
@@ -72,42 +73,152 @@ function MainApp() {
   const [selectedJobForDetails, setSelectedJobForDetails] = useState<Job | null>(null);
   const [editingJobId, setEditingJobId] = useState<string | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
-
-  useEffect(() => {
-    const storedJobs = localStorage.getItem('towingJobs');
-    if (storedJobs) {
-      setJobs(JSON.parse(storedJobs));
-    }
-
-    const storedCompanyInfo = localStorage.getItem('companyInfo');
-    if (storedCompanyInfo) {
-      setCompanyInfo(JSON.parse(storedCompanyInfo));
-    }
-
-    const storedCustomers = localStorage.getItem('savedCustomers');
-    if (storedCustomers) {
-      setSavedCustomers(JSON.parse(storedCustomers));
-    }
-
-
-    const today = new Date();
-    const yyyy = today.getFullYear();
-    const mm = String(today.getMonth() + 1).padStart(2, '0');
-    const dd = String(today.getDate()).padStart(2, '0');
-    setDate(`${yyyy}-${mm}-${dd}`);
-
-    const hh = String(today.getHours()).padStart(2, '0');
-    const min = String(today.getMinutes()).padStart(2, '0');
-    setTimeReceived(`${hh}:${min}`);
-
-    if (storedCompanyInfo) {
-      const info = JSON.parse(storedCompanyInfo);
-      setInvoiceNumber(info.nextInvoiceNumber?.toString() || '1001');
-    }
-  }, []);
-
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Fetch jobs from API
+  const fetchJobs = async () => {
+    if (!isSignedIn || !userId) {
+      // If not signed in, use localStorage
+      const storedJobs = localStorage.getItem('towingJobs');
+      if (storedJobs) {
+        setJobs(JSON.parse(storedJobs));
+      }
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/jobs');
+      if (response.ok) {
+        const data = await response.json();
+        setJobs(data);
+        // Cache in localStorage for offline support
+        localStorage.setItem('towingJobs', JSON.stringify(data));
+      } else {
+        throw new Error('Failed to fetch jobs');
+      }
+    } catch (error) {
+      console.error('Error fetching jobs:', error);
+      // Fallback to localStorage
+      const storedJobs = localStorage.getItem('towingJobs');
+      if (storedJobs) {
+        setJobs(JSON.parse(storedJobs));
+      }
+      setMessage('Using offline data. Sync failed.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Fetch company info from API
+  const fetchCompanyInfo = async () => {
+    if (!isSignedIn) {
+      const storedCompanyInfo = localStorage.getItem('companyInfo');
+      if (storedCompanyInfo) {
+        setCompanyInfo(JSON.parse(storedCompanyInfo));
+      }
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/company');
+      if (response.ok) {
+        const data = await response.json();
+        setCompanyInfo(data);
+        localStorage.setItem('companyInfo', JSON.stringify(data));
+      }
+    } catch (error) {
+      console.error('Error fetching company info:', error);
+      const storedCompanyInfo = localStorage.getItem('companyInfo');
+      if (storedCompanyInfo) {
+        setCompanyInfo(JSON.parse(storedCompanyInfo));
+      }
+    }
+  };
+
+  // Initial load
+  useEffect(() => {
+    const initializeData = async () => {
+      setIsLoading(true);
+      await Promise.all([fetchJobs(), fetchCompanyInfo()]);
+
+      // Load saved customers from localStorage (this is per-browser, not synced)
+      const storedCustomers = localStorage.getItem('savedCustomers');
+      if (storedCustomers) {
+        setSavedCustomers(JSON.parse(storedCustomers));
+      }
+
+      // Set today's date and time
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const dd = String(today.getDate()).padStart(2, '0');
+      setDate(`${yyyy}-${mm}-${dd}`);
+
+      const hh = String(today.getHours()).padStart(2, '0');
+      const min = String(today.getMinutes()).padStart(2, '0');
+      setTimeReceived(`${hh}:${min}`);
+
+      if (companyInfo.nextInvoiceNumber) {
+        setInvoiceNumber(companyInfo.nextInvoiceNumber?.toString() || '1001');
+      }
+    };
+
+    initializeData();
+  }, [isSignedIn, userId]);
+
+  // Helper function to sync job to API
+  const syncJobToAPI = async (job: any): Promise<boolean> => {
+    if (!isSignedIn || !userId) {
+      return false;
+    }
+
+    try {
+      const isUpdate = job.id && !job.id.startsWith('temp-');
+      const url = isUpdate ? `/api/jobs/${job.id}` : '/api/jobs';
+      const method = isUpdate ? 'PUT' : 'POST';
+
+      const response = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(job),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to ${method === 'POST' ? 'create' : 'update'} job`);
+      }
+
+      const savedJob = await response.json();
+      return true;
+    } catch (error) {
+      console.error('Error syncing job:', error);
+      return false;
+    }
+  };
+
+  // Helper function to delete job on API
+  const deleteJobOnAPI = async (jobId: string): Promise<boolean> => {
+    if (!isSignedIn || !userId) {
+      return false;
+    }
+
+    try {
+      const response = await fetch(`/api/jobs/${jobId}`, {
+        method: 'DELETE',
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to delete job');
+      }
+
+      return true;
+    } catch (error) {
+      console.error('Error deleting job:', error);
+      return false;
+    }
+  };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -137,8 +248,8 @@ function MainApp() {
       setMessage('WhatsApp opened with job details. Please select a contact to send.');
       
       if (editingJobId) {
-        const updatedJobs = jobs.map(j => j.id === editingJobId ? {
-          ...j,
+        const updatedJob = {
+          id: editingJobId,
           date,
           timeReceived,
           obNumber,
@@ -153,9 +264,14 @@ function MainApp() {
           price: price === '' ? undefined : price,
           invoiceNumber: `INV-${invoiceNumber}`,
           invoiceStatus: null
-        } : j);
+        };
+        const updatedJobs = jobs.map(j => j.id === editingJobId ? updatedJob : j);
         setJobs(updatedJobs);
         localStorage.setItem('towingJobs', JSON.stringify(updatedJobs));
+        
+        // Sync to API
+        syncJobToAPI(updatedJob);
+        
         setInvoiceNumber(companyInfo.nextInvoiceNumber?.toString() || '1001');
         setEditingJobId(null);
         setMessage('Job updated successfully and WhatsApp opened.');
@@ -198,6 +314,9 @@ function MainApp() {
           setSavedCustomers(updatedCustomers);
           localStorage.setItem('savedCustomers', JSON.stringify(updatedCustomers));
         }
+
+        // Sync to API
+        syncJobToAPI(newJob);
       }
 
       setCustomerName('');
@@ -228,11 +347,11 @@ function MainApp() {
     }
   };
 
-  const handleSaveOnly = () => {
+  const handleSaveOnly = async () => {
     if (!editingJobId) return;
     
-    const updatedJobs = jobs.map(j => j.id === editingJobId ? {
-      ...j,
+    const updatedJob = {
+      id: editingJobId,
       date,
       timeReceived,
       obNumber,
@@ -247,9 +366,15 @@ function MainApp() {
       price: price === '' ? undefined : price,
       invoiceNumber: `INV-${invoiceNumber}`,
       invoiceStatus: null
-    } : j);
+    };
+    
+    const updatedJobs = jobs.map(j => j.id === editingJobId ? updatedJob : j);
     setJobs(updatedJobs);
     localStorage.setItem('towingJobs', JSON.stringify(updatedJobs));
+    
+    // Sync to API
+    await syncJobToAPI(updatedJob);
+    
     setInvoiceNumber(companyInfo.nextInvoiceNumber?.toString() || '1001');
     setEditingJobId(null);
     setMessage('Job saved successfully.');
@@ -283,7 +408,7 @@ function MainApp() {
     setCurrentView('jobList');
   };
 
-  const handleSaveWithoutDispatch = () => {
+  const handleSaveWithoutDispatch = async () => {
     if (!customerName || !contactOnScene || !pickupLocation || !vehicleDetails || !obNumber) {
       setMessage('Please fill in all required fields.');
       return;
@@ -329,6 +454,9 @@ function MainApp() {
 
     setMessage('Job saved successfully without dispatch.');
     
+    // Sync to API
+    await syncJobToAPI(newJob);
+
     setCustomerName('');
     setContactOnScene('');
     setPickupLocation('');
@@ -350,7 +478,7 @@ function MainApp() {
     setTimeReceived(`${hh}:${min}`);
   };
 
-  const handleGenerateInvoice = (job: Job) => {
+  const handleGenerateInvoice = async (job: Job) => {
     if (job.invoiceGenerated && job.invoiceNumber) {
       setSelectedJobForInvoice(job);
       setCurrentView('invoice');
@@ -360,8 +488,9 @@ function MainApp() {
     const nextNum = companyInfo.nextInvoiceNumber || 1001;
     const invoiceNumber = `INV-${nextNum}`;
     
+    const updatedJob = { ...job, invoiceGenerated: true, invoiceNumber, invoiceStatus: 'ready' };
     const updatedJobs = jobs.map(j =>
-      j.id === job.id ? { ...j, invoiceGenerated: true, invoiceNumber, invoiceStatus: 'ready' } : j
+      j.id === job.id ? updatedJob : j
     );
     setJobs(updatedJobs);
     localStorage.setItem('towingJobs', JSON.stringify(updatedJobs));
@@ -373,25 +502,49 @@ function MainApp() {
     setCompanyInfo(updatedCompanyInfo);
     localStorage.setItem('companyInfo', JSON.stringify(updatedCompanyInfo));
 
-    setSelectedJobForInvoice({ ...job, invoiceGenerated: true, invoiceNumber, invoiceStatus: 'ready' });
+    setSelectedJobForInvoice(updatedJob);
     setCurrentView('invoice');
+
+    // Sync to API
+    await syncJobToAPI(updatedJob);
   };
 
-  const handleInvoiceDownloaded = () => {
+  const handleInvoiceDownloaded = async () => {
     if (selectedJobForInvoice) {
+      const updatedJob = { ...selectedJobForInvoice, invoiceStatus: 'downloaded' as const };
       const updatedJobs = jobs.map(j =>
-        j.id === selectedJobForInvoice.id ? { ...j, invoiceStatus: 'downloaded' } : j
+        j.id === selectedJobForInvoice.id ? updatedJob : j
       );
       setJobs(updatedJobs);
       localStorage.setItem('towingJobs', JSON.stringify(updatedJobs));
       
-      setSelectedJobForInvoice({ ...selectedJobForInvoice, invoiceStatus: 'downloaded' });
+      setSelectedJobForInvoice(updatedJob);
+
+      // Sync to API
+      await syncJobToAPI(updatedJob);
     }
   };
 
-  const handleSaveCompanyInfo = (info: CompanyInfo) => {
+  const handleSaveCompanyInfo = async (info: CompanyInfo) => {
     setCompanyInfo(info);
     localStorage.setItem('companyInfo', JSON.stringify(info));
+
+    // Sync to API if signed in
+    if (isSignedIn) {
+      try {
+        const response = await fetch('/api/company', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(info),
+        });
+        if (!response.ok) {
+          throw new Error('Failed to update company info');
+        }
+      } catch (error) {
+        console.error('Error syncing company info:', error);
+        setMessage('Company info saved locally but failed to sync to cloud.');
+      }
+    }
   };
 
   const handleEditJob = (job: Job) => {
@@ -419,13 +572,63 @@ function MainApp() {
     setShowDetailsModal(true);
   };
 
-  const handleDeleteJob = (jobId: string) => {
+  const handleDeleteJob = async (jobId: string) => {
     if (window.confirm('Are you sure you want to delete this job? This action cannot be undone.')) {
       const updatedJobs = jobs.filter(job => job.id !== jobId);
       setJobs(updatedJobs);
       localStorage.setItem('towingJobs', JSON.stringify(updatedJobs));
       setMessage('Job deleted successfully.');
+
+      // Delete from API
+      await deleteJobOnAPI(jobId);
     }
+  };
+
+  const handleRefresh = async () => {
+    if (isSignedIn && userId) {
+      // If signed in, fetch from API
+      await fetchJobs();
+    } else {
+      // If not signed in, use localStorage
+      const storedJobs = localStorage.getItem('towingJobs');
+      if (storedJobs) {
+        setJobs(JSON.parse(storedJobs));
+      }
+    }
+
+    if (currentView === 'dispatch') {
+      setEditingJobId(null);
+      setCustomerName('');
+      setContactOnScene('');
+      setPickupLocation('');
+      setDropoffLocation('');
+      setVehicleDetails('');
+      setNotes('');
+      setTowClass('Normal Recovery');
+      setVehicleUse('Normal Sling');
+      setObNumber('');
+      setPrice('');
+      
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const dd = String(today.getDate()).padStart(2, '0');
+      setDate(`${yyyy}-${mm}-${dd}`);
+      const hh = String(today.getHours()).padStart(2, '0');
+      const min = String(today.getMinutes()).padStart(2, '0');
+      setTimeReceived(`${hh}:${min}`);
+
+      const storedCompanyInfo = localStorage.getItem('companyInfo');
+      if (storedCompanyInfo) {
+        const info = JSON.parse(storedCompanyInfo);
+        setInvoiceNumber(info.nextInvoiceNumber?.toString() || '1001');
+      }
+      
+      setMessage('Form cleared successfully.');
+    } else {
+      setMessage('Jobs refreshed successfully.');
+    }
+    setTimeout(() => setMessage(''), 3000);
   };
 
 
@@ -495,6 +698,19 @@ function MainApp() {
 
         {currentView === 'dispatch' && (
           <form onSubmit={handleSubmit} className="space-y-6">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold text-emerald-300">Dispatch Job</h2>
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                type="button"
+                onClick={handleRefresh}
+                className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm py-2 px-4 rounded-lg transition-colors"
+              >
+                <RefreshCw size={16} />
+                Refresh
+              </motion.button>
+            </div>
             {editingJobId && (
               <div className="bg-blue-600/20 border border-blue-500 p-3 rounded-xl flex justify-between items-center">
                 <span className="text-blue-300 font-semibold">Editing Job: {obNumber}</span>
