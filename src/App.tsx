@@ -89,6 +89,7 @@ function MainApp() {
       setSavedCustomers(JSON.parse(storedCustomers));
     }
 
+
     const today = new Date();
     const yyyy = today.getFullYear();
     const mm = String(today.getMonth() + 1).padStart(2, '0');
@@ -150,7 +151,8 @@ function MainApp() {
           vehicleUse,
           notes,
           price: price === '' ? undefined : price,
-          invoiceNumber: `INV-${invoiceNumber}`
+          invoiceNumber: `INV-${invoiceNumber}`,
+          invoiceStatus: null
         } : j);
         setJobs(updatedJobs);
         localStorage.setItem('towingJobs', JSON.stringify(updatedJobs));
@@ -243,7 +245,8 @@ function MainApp() {
       vehicleUse,
       notes,
       price: price === '' ? undefined : price,
-      invoiceNumber: `INV-${invoiceNumber}`
+      invoiceNumber: `INV-${invoiceNumber}`,
+      invoiceStatus: null
     } : j);
     setJobs(updatedJobs);
     localStorage.setItem('towingJobs', JSON.stringify(updatedJobs));
@@ -316,6 +319,7 @@ function MainApp() {
     };
     setCompanyInfo(updatedCompanyInfo);
     localStorage.setItem('companyInfo', JSON.stringify(updatedCompanyInfo));
+    setInvoiceNumber(nextNum.toString());
     
     if (!savedCustomers.includes(customerName)) {
       const updatedCustomers = [customerName, ...savedCustomers];
@@ -424,6 +428,7 @@ function MainApp() {
     }
   };
 
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -529,6 +534,7 @@ function MainApp() {
                   placeholder="Invoice Number"
                   value={invoiceNumber}
                   onChange={(e) => setInvoiceNumber(e.target.value)}
+                  readOnly={editingJobId === null}
                   required
                 />
               </div>
@@ -576,6 +582,7 @@ function MainApp() {
                 </div>
               </div>
             </div>
+
 
             <div className="mb-6">
               <label htmlFor="customerName" className="block text-sm font-medium text-gray-300 mb-1">Customer Name</label>
@@ -887,6 +894,7 @@ function MainApp() {
           </motion.div>
         </div>
       )}
+
     </motion.div>
   );
 }

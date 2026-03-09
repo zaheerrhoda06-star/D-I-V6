@@ -17,7 +17,7 @@ const InvoiceGenerator: React.FC<InvoiceGeneratorProps> = ({ job, companyInfo, o
 
   // Basic invoice details
   const invoiceNumber = job.invoiceNumber || `INV-${job.obNumber}-${job.id.slice(-4)}`;
-  const invoiceDate = new Date().toLocaleDateString();
+  const invoiceDate = new Date(job.date + 'T00:00:00').toLocaleDateString();
 
   const downloadPDF = async () => {
     if (!invoiceRef.current || isGenerating) return;
