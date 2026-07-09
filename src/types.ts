@@ -13,7 +13,7 @@ export interface Job {
   notes?: string;
   invoiceGenerated?: boolean;
   invoiceNumber?: string;
-  invoiceStatus?: 'draft' | 'sent' | 'downloaded';
+  invoiceStatus?: 'draft' | 'ready' | 'sent' | 'downloaded' | null;
   price?: number;
 }
 

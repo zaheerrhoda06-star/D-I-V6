@@ -18,23 +18,7 @@ interface MonthGroup {
 }
 
 const JobList: React.FC<JobListProps> = ({ jobs, onGenerateInvoice, onViewDetails, onEditJob, onDeleteJob, onRefresh }) => {
-  const [expandedMonths, setExpandedMonths] = useState<Set<string>>(new Set());
-
-  const toggleMonth = (monthKey: string) => {
-    const newExpanded = new Set(expandedMonths);
-    if (newExpanded.has(monthKey)) {
-      newExpanded.delete(monthKey);
-    } else {
-      newExpanded.add(monthKey);
-    }
-    setExpandedMonths(newExpanded);
-  };
-
-  const isMonthExpanded = (monthKey: string) => {
-    return !expandedMonths.has(monthKey);
-  };
-
-  const groupJobsByMonth = (jobsList: Job[]): MonthGroup[] => {
+  const groupJobsByMonth = (jobsList: Job[]): [string, MonthGroup][] => {
     const groups: { [key: string]: MonthGroup } = {};
     
     jobsList.forEach(job => {
@@ -51,13 +35,58 @@ const JobList: React.FC<JobListProps> = ({ jobs, onGenerateInvoice, onViewDetail
       groups[monthKey].jobs.push(job);
     });
 
-    return Object.values(groups).sort((a, b) => {
-      const keyA = Object.keys(groups).find(k => groups[k] === a) || '';
-      const keyB = Object.keys(groups).find(k => groups[k] === b) || '';
-      const [yearA, monthA] = keyA.split('-').map(Number);
-      const [yearB, monthB] = keyB.split('-').map(Number);
+    return Object.entries(groups).sort((a, b) => {
+      const [yearA, monthA] = a[0].split('-').map(Number);
+      const [yearB, monthB] = b[0].split('-').map(Number);
       return yearB - yearA || monthB - monthA;
     });
+  };
+
+  const STORAGE_KEY = 'jobListExpandedMonths';
+
+  const getStoredKeys = () => {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      return stored ? new Set(JSON.parse(stored)) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const [expandedMonths, setExpandedMonths] = useState<Set<string>>(() => {
+    const stored = getStoredKeys();
+    if (stored) return stored;
+
+    const keys: string[] = [];
+    jobs.forEach(job => {
+      const date = new Date(job.date + 'T00:00:00');
+      const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+      if (!keys.includes(monthKey)) keys.push(monthKey);
+    });
+    return new Set(keys);
+  });
+
+  const saveExpandedMonths = (keys: Set<string>) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([...keys]));
+    } catch {
+      // ignore
+    }
+  };
+
+  const toggleMonth = (monthKey: string) => {
+    const newExpanded = new Set(expandedMonths);
+    if (newExpanded.has(monthKey)) {
+      newExpanded.delete(monthKey);
+    } else {
+      newExpanded.add(monthKey);
+    }
+    setExpandedMonths(newExpanded);
+    saveExpandedMonths(newExpanded);
+  };
+
+  const isMonthExpanded = (monthKey: string) => {
+    return expandedMonths.has(monthKey);
   };
 
   const groupedJobs = groupJobsByMonth(jobs);
@@ -116,8 +145,7 @@ const JobList: React.FC<JobListProps> = ({ jobs, onGenerateInvoice, onViewDetail
           </motion.button>
         )}
       </div>
-      {groupedJobs.map((group, groupIndex) => {
-        const monthKey = Object.keys(groupJobsByMonth(jobs))[groupIndex];
+      {groupedJobs.map(([monthKey, group]) => {
         const isExpanded = isMonthExpanded(monthKey);
         
         const monthTotal = group.jobs

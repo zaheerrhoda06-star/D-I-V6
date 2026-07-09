@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     "invoiceGenerated" BOOLEAN DEFAULT FALSE,
     price DECIMAL(10, 2),
     "invoiceNumber" VARCHAR(100),
+    "invoiceStatus" VARCHAR(50),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );

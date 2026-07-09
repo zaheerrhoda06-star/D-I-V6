@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { Job, CompanyInfo } from '../types';
 import { motion } from 'motion/react';
 import jsPDF from 'jspdf';
@@ -38,10 +38,21 @@ const InvoiceGenerator: React.FC<InvoiceGeneratorProps> = ({ job, companyInfo, o
           if (clonedElement) {
             clonedElement.style.width = '794px';
             clonedElement.style.maxWidth = '794px';
-            clonedElement.style.margin = '0';
-            clonedElement.style.padding = '0'; // Padding is already inside the internal divs
+            clonedElement.style.margin = '0 auto';
+            clonedElement.style.padding = '0';
             clonedElement.style.boxShadow = 'none';
             clonedElement.style.borderRadius = '0';
+            clonedElement.style.transform = 'none';
+            clonedElement.style.position = 'relative';
+            clonedElement.style.left = 'auto';
+            clonedElement.style.top = 'auto';
+          }
+          const clonedWrapper = clonedDoc.querySelector('[style*="width: 794px"]') || clonedDoc.getElementById('invoice-container');
+          if (clonedWrapper && clonedWrapper.parentElement) {
+            clonedWrapper.parentElement.style.transform = 'none';
+            clonedWrapper.parentElement.style.width = '794px';
+            clonedWrapper.parentElement.style.minHeight = 'auto';
+            clonedWrapper.parentElement.style.overflow = 'visible';
           }
         }
       });
@@ -126,41 +137,26 @@ const InvoiceGenerator: React.FC<InvoiceGeneratorProps> = ({ job, companyInfo, o
 
   return (
     <div className="space-y-6 max-w-full mx-auto pb-20">
-      <div className="flex justify-between items-center no-print px-4">
-        <motion.button
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          onClick={onBack}
-          className="bg-gray-300 hover:bg-gray-400 text-gray-800 py-2 px-4 rounded-lg font-medium"
-          disabled={isGenerating}
-        >
-          Back to Jobs
-        </motion.button>
-        <motion.button
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          onClick={downloadPDF}
-          className={`py-2 px-8 rounded-lg font-bold shadow-lg text-white transition-colors ${isGenerating ? 'bg-gray-500 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700'}`}
-          disabled={isGenerating}
-        >
-          {isGenerating ? 'Generating...' : 'Download PDF'}
-        </motion.button>
-      </div>
-
-      <div className="overflow-x-auto pb-4 rounded-2xl">
+      <div className="w-full overflow-x-auto">
         <div
-          ref={invoiceRef}
-          id="invoice-container"
-          className="bg-white mx-auto shadow-2xl"
           style={{
             width: '794px',
-            minHeight: '1123px', // A4 height at 96 DPI
-            color: '#1f2937',
-            backgroundColor: '#ffffff',
-            fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
-            margin: '0 auto'
+            minHeight: '1123px',
+            margin: '0 auto',
           }}
         >
+          <div
+            ref={invoiceRef}
+            id="invoice-container"
+            className="bg-white shadow-2xl"
+            style={{
+              width: '794px',
+              minHeight: '1123px',
+              color: '#1f2937',
+              backgroundColor: '#ffffff',
+              fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
+            }}
+          >
         {/* Modern Header with accent bar */}
         <div style={{
           display: 'flex',
@@ -373,7 +369,28 @@ const InvoiceGenerator: React.FC<InvoiceGeneratorProps> = ({ job, companyInfo, o
           <p style={{ margin: 0 }}>Thank you for choosing {companyInfo.name}!</p>
         </div>
       </div>
+
+      <div className="flex justify-between items-center no-print px-4 pt-4 border-t border-gray-700">
+        <motion.button
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.95 }}
+          onClick={onBack}
+          className="bg-gray-300 hover:bg-gray-400 text-gray-800 py-2 px-4 rounded-lg font-medium"
+          disabled={isGenerating}
+        >
+          Back to Jobs
+        </motion.button>
+        <motion.button
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.95 }}
+          onClick={downloadPDF}
+          className={`py-2 px-8 rounded-lg font-bold shadow-lg text-white transition-colors ${isGenerating ? 'bg-gray-500 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700'}`}
+          disabled={isGenerating}
+        >
+          {isGenerating ? 'Generating...' : 'Download PDF'}
+        </motion.button>
       </div>
+    </div>
     </div>
   );
 };
