@@ -392,6 +392,7 @@ const InvoiceGenerator: React.FC<InvoiceGeneratorProps> = ({ job, companyInfo, o
       </div>
     </div>
     </div>
+    </div>
   );
 };
 

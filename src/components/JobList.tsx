@@ -94,7 +94,7 @@ const JobList: React.FC<JobListProps> = ({ jobs, onGenerateInvoice, onViewDetail
   const getInvoiceStatusBadge = (job: Job) => {
     if (job.invoiceStatus === 'downloaded' || job.invoiceStatus === 'sent') {
       return (
-        <span className="inline-flex items-center gap-1 text-green-400 text-xs font-mono bg-green-900/30 px-2 py-1 rounded">
+        <span className="inline-flex items-center gap-1 text-emerald-300 text-xs font-mono bg-emerald-500/10 px-2.5 py-1 rounded-lg border border-emerald-500/20">
           <CheckCircle size={12} />
           {job.invoiceStatus === 'downloaded' ? 'Downloaded' : 'Sent'}
         </span>
@@ -102,7 +102,7 @@ const JobList: React.FC<JobListProps> = ({ jobs, onGenerateInvoice, onViewDetail
     }
     if (job.invoiceGenerated && job.invoiceNumber) {
       return (
-        <span className="inline-flex items-center gap-1 text-yellow-400 text-xs font-mono bg-yellow-900/30 px-2 py-1 rounded">
+        <span className="inline-flex items-center gap-1 text-purple-300 text-xs font-mono bg-purple-500/10 px-2.5 py-1 rounded-lg border border-purple-500/20">
           <FileText size={12} />
           Ready
         </span>
@@ -119,7 +119,7 @@ const JobList: React.FC<JobListProps> = ({ jobs, onGenerateInvoice, onViewDetail
         transition={{ duration: 0.5 }}
         className="space-y-4"
       >
-        <p className="text-center text-gray-400">No jobs dispatched yet. Go to 'Dispatch Job' to add one.</p>
+        <p className="text-center text-gray-400 py-12">No jobs dispatched yet. Go to 'Dispatch Job' to add one.</p>
       </motion.div>
     );
   }
@@ -138,7 +138,7 @@ const JobList: React.FC<JobListProps> = ({ jobs, onGenerateInvoice, onViewDetail
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={onRefresh}
-            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm py-2 px-4 rounded-lg transition-colors"
+            className="flex items-center gap-2 bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 text-sm py-2 px-4 rounded-xl transition-colors"
           >
             <RefreshCw size={16} />
             Refresh
@@ -153,15 +153,20 @@ const JobList: React.FC<JobListProps> = ({ jobs, onGenerateInvoice, onViewDetail
           .reduce((sum, job) => sum + (job.price || 0), 0);
         
         return (
-          <div key={monthKey} className="bg-gray-800 rounded-xl border border-gray-700 overflow-hidden">
+          <div key={monthKey} className="bg-gray-800/60 rounded-2xl border border-gray-700/50 overflow-hidden backdrop-blur-sm">
             <button
               onClick={() => toggleMonth(monthKey)}
-              className="w-full p-4 flex items-center justify-between bg-gray-750 hover:bg-gray-750/80 transition-colors"
+              className="w-full p-5 flex items-center justify-between hover:bg-gray-700/30 transition-colors"
             >
               <div className="flex items-center gap-3">
-                {isExpanded ? <ChevronDown size={20} /> : <ChevronRight size={20} />}
+                <motion.div
+                  animate={{ rotate: isExpanded ? 180 : 0 }}
+                  transition={{ duration: 0.2 }}
+                >
+                  <ChevronDown size={20} className="text-gray-400" />
+                </motion.div>
                 <h2 className="text-xl font-bold text-emerald-300">{group.label}</h2>
-                <span className="text-gray-400 text-sm">({group.jobs.length} jobs)</span>
+                <span className="text-gray-500 text-sm">({group.jobs.length} jobs)</span>
               </div>
               {monthTotal > 0 && (
                 <div className="text-right">
@@ -171,24 +176,33 @@ const JobList: React.FC<JobListProps> = ({ jobs, onGenerateInvoice, onViewDetail
             </button>
             
             {isExpanded && (
-              <div className="p-4 space-y-4">
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                className="p-4 space-y-3"
+              >
                 {group.jobs.map((job) => (
-                  <div key={job.id} className="bg-gray-700 p-4 rounded-xl border border-gray-600 shadow-md">
-                    <div className="flex justify-between items-start mb-2">
-                      <h3 className="text-lg font-bold text-emerald-300">Job OB: {job.obNumber}</h3>
+                  <div key={job.id} className="bg-gray-700/40 p-5 rounded-2xl border border-gray-700/40 hover:border-gray-600/60 transition-all">
+                    <div className="flex justify-between items-start mb-3">
+                      <div>
+                        <h3 className="text-lg font-bold text-emerald-300">Job OB: {job.obNumber}</h3>
+                        {job.invoiceNumber && <p className="text-purple-300 text-xs font-mono mt-1">{job.invoiceNumber}</p>}
+                      </div>
                       {getInvoiceStatusBadge(job)}
                     </div>
-                    {job.invoiceNumber && <p className="text-purple-300 text-xs font-mono mb-1">{job.invoiceNumber}</p>}
-                    <p className="text-gray-300">Customer: {job.customerName}</p>
-                    <p className="text-gray-300">Pickup: {job.pickupLocation}</p>
-                    <p className="text-gray-400 text-sm">Date: {job.date} | Time: {job.timeReceived}</p>
-                    {job.price && <p className="text-gray-300 text-sm">Price: R{job.price.toFixed(2)}</p>}
-                    <div className="mt-4 flex flex-wrap gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4 text-sm">
+                      <p className="text-gray-300">Customer: <span className="text-white font-medium">{job.customerName}</span></p>
+                      <p className="text-gray-300">Pickup: <span className="text-white font-medium">{job.pickupLocation}</span></p>
+                      <p className="text-gray-400">Date: {job.date} | Time: {job.timeReceived}</p>
+                      {job.price && <p className="text-gray-300">Price: <span className="text-emerald-300 font-medium">R{job.price.toFixed(2)}</span></p>}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
                       <motion.button
                         whileHover={{ scale: 1.05 }}
                         whileTap={{ scale: 0.95 }}
                         onClick={() => onViewDetails(job)}
-                        className="bg-blue-600 hover:bg-blue-700 text-white text-sm py-2 px-4 rounded-lg"
+                        className="bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 text-sm py-2 px-4 rounded-xl transition-all"
                       >
                         View Details
                       </motion.button>
@@ -196,7 +210,7 @@ const JobList: React.FC<JobListProps> = ({ jobs, onGenerateInvoice, onViewDetail
                         whileHover={{ scale: 1.05 }}
                         whileTap={{ scale: 0.95 }}
                         onClick={() => onEditJob(job)}
-                        className="bg-amber-600 hover:bg-amber-700 text-white text-sm py-2 px-4 rounded-lg"
+                        className="bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-amber-300 text-sm py-2 px-4 rounded-xl transition-all"
                       >
                         Edit
                       </motion.button>
@@ -206,9 +220,9 @@ const JobList: React.FC<JobListProps> = ({ jobs, onGenerateInvoice, onViewDetail
                         onClick={() => onGenerateInvoice(job)}
                         className={`${
                           job.invoiceStatus === 'downloaded' || job.invoiceStatus === 'sent'
-                            ? 'bg-gray-600 hover:bg-gray-700'
-                            : 'bg-purple-600 hover:bg-purple-700'
-                        } text-white text-sm py-2 px-4 rounded-lg`}
+                            ? 'bg-gray-700/40 border border-gray-600/40 text-gray-400 cursor-not-allowed'
+                            : 'bg-purple-600/20 hover:bg-purple-600/30 border border-purple-500/40 text-purple-300'
+                        } text-sm py-2 px-4 rounded-xl transition-all`}
                         disabled={job.invoiceStatus === 'downloaded' || job.invoiceStatus === 'sent'}
                       >
                         {job.invoiceStatus === 'downloaded' || job.invoiceStatus === 'sent' 
@@ -220,14 +234,14 @@ const JobList: React.FC<JobListProps> = ({ jobs, onGenerateInvoice, onViewDetail
                         whileHover={{ scale: 1.05 }}
                         whileTap={{ scale: 0.95 }}
                         onClick={() => onDeleteJob(job.id)}
-                        className="bg-red-600 hover:bg-red-700 text-white text-sm py-2 px-4 rounded-lg"
+                        className="bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-300 text-sm py-2 px-4 rounded-xl transition-all"
                       >
-                        Delete
+                        <Trash2 size={16} />
                       </motion.button>
                     </div>
                   </div>
                 ))}
-              </div>
+              </motion.div>
             )}
           </div>
         );
